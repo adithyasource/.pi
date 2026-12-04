@@ -1,22 +1,20 @@
-PI BROWSER - SPEC
-=================
+# Browser tool
 
-WHAT
-Tool `browser` drives a real Chromium window over CDP.
-Uses its own profile: ~/.pi/browser-profile. Not the user's normal browser.
-Cookies and logins persist across sessions.
+Drives a real Chromium window over CDP. Uses its own profile (`~/.pi/browser-profile`), separate
+from the user's normal browser. Cookies and logins persist across sessions.
 
-FILES
-agent/extensions/browser.ts         tool registration; /browser, /browser-login, ctrl+shift+b
-browser/core.mjs                    CDP driver, no dependencies
-browser-profile/                    user-data-dir (all browser state)
-browser-profile/pi-browser.log      JSONL audit log, one line per action
-browser-profile/browser-stderr.log  launch errors
-browser-shots/                      png output from action=screenshot
+## Files
 
-ACTIONS
-browser action=<name> [params]
+- `agent/extensions/browser.ts` – tool + `/browser`, `/browser-login`, `ctrl+shift+b`
+- `browser/core.mjs` – CDP driver, no dependencies
+- `browser-profile/` – profile state
+- `browser-profile/pi-browser.log` – JSONL audit log, one line per action
+- `browser-profile/browser-stderr.log` – launch errors
+- `browser-shots/` – screenshots
 
+## Actions
+
+```
 status
 open         url=... [newTab=true]
 read         [maxChars=20000]              visible page text
@@ -25,36 +23,41 @@ click        ref=N | selector="css" | text="visible text"
 type         ref=N|selector|text, value="...", [submit=true], [clear=true]
 press        key=Enter
 eval         expression="js"               returns JSON
-screenshot   [fullPage=true]               png path -> read tool
+screenshot   [fullPage=true]               png in browser-shots/
 tabs         tab=list|new|close|switch, [index=N], [url=...]
 back | forward | reload | quit
+```
 
-FLOW
-open -> snapshot -> click/type by ref -> read or screenshot.
-Refs are positions from the last snapshot. Any DOM change (navigate, re-render) invalidates
-them. Re-snapshot before clicking again.
+## Flow
 
-LOGIN
-/browser-login <url>
-or browser action=open url=...
-User finishes login/captcha/2FA by hand in the visible window. Persists in the profile.
+`open` → `snapshot` → `click`/`type` by ref → `read`/`screenshot`. Refs come from the last snapshot
+and die on any DOM change; re-snapshot before clicking again.
 
-ENV
-PI_BROWSER_PORT      9333                    CDP port (9222 is used by Adobe UXP on this machine)
-PI_BROWSER_PROFILE   ~/.pi/browser-profile   user-data-dir
-PI_BROWSER_BIN       auto-detect             Chrome -> Brave -> Edge
-PI_BROWSER_HEADLESS  off                     "1" = no window (manual login impossible)
+## Login
 
-BEHAVIOR
-Lazy launch: first action starts the browser. It keeps running after pi exits; the next
-session reattaches to the same tabs.
+`/browser-login <url>`, or open the site. User signs in / solves captcha in the visible window.
+Session persists in the profile.
 
-RESET / ERRORS
-Stop: action=quit or close the window.
-Wipe state: quit, then delete browser-profile/.
-"Port used by non-browser CDP service": another app owns the port, set PI_BROWSER_PORT.
-Launch fails: read browser-stderr.log.
+## Env
 
-SECURITY
-Agent can act on anything logged into this profile. It cannot read the user's normal
-browser cookies. pi-browser.log is the trail of what was done.
+- `PI_BROWSER_PORT` – CDP port, default `9333` (9222 is used by Adobe UXP on this machine)
+- `PI_BROWSER_PROFILE` – user-data-dir, default `~/.pi/browser-profile`
+- `PI_BROWSER_BIN` – browser executable, default: first of Chrome → Brave → Edge
+- `PI_BROWSER_HEADLESS` – `1` for no window (manual login impossible)
+
+## Behavior
+
+Lazy launch: first action starts the browser. It keeps running after pi exits; the next session
+reattaches to the same tabs.
+
+## Reset
+
+- Stop: `action=quit` or close the window.
+- Wipe state: quit, then delete `browser-profile/`.
+- Port taken by a non-browser CDP service: set `PI_BROWSER_PORT`.
+- Launch fails: read `browser-stderr.log`.
+
+## Security
+
+The agent can act on anything logged into this profile. It cannot read the user's normal browser
+cookies. `pi-browser.log` records every action.
