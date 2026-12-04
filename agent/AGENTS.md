@@ -1,17 +1,18 @@
-# Browser
+BROWSER
+-------
+Tool `browser` = real Chromium over CDP. Code: agent/extensions/browser.ts + browser/core.mjs.
+Full spec: browser/README.md.
 
-A dedicated Chromium profile is wired in via the `browser` tool
-(`~/.pi/agent/extensions/browser.ts` + `~/.pi/browser/core.mjs` + `README.md`).
-
-- Lazy launch: the browser is normally closed. Just call the tool — `browser action=open url=...`
-  starts it if needed (visible window). `browser action=status` / `/browser` checks state.
-- Dedicated profile: `~/.pi/browser-profile` (separate from the user's normal browser). Cookies and
-  logins persist across sessions. Never assume the user is logged into a site; open it and ask them
-  to sign in in the visible window (`/browser-login <url>` does the same).
-- Interaction loop: `action=open` → `action=snapshot` (returns `[ref]` handles) → `action=click ref=N`
-  or `action=type ref=N value="..."` → `action=read` / `action=screenshot`.
-- `[ref]` handles go stale whenever the DOM changes; re-snapshot before clicking again.
-- Prefer `browser` over `web_fetch` when a page needs JavaScript, an existing login, or multi-step
-  interaction. `action=quit` closes it; every action is logged to `~/.pi/browser-profile/pi-browser.log`.
-- Config: `PI_BROWSER_PORT` (default 9333), `PI_BROWSER_PROFILE`, `PI_BROWSER_BIN`,
-  `PI_BROWSER_HEADLESS=1`.
+- Browser is normally closed. Any `browser` action launches it (visible window). `status` checks,
+  `quit` closes.
+- Profile: ~/.pi/browser-profile. Separate from the user's normal browser. Cookies/logins persist
+  across sessions.
+- Never assume a site login exists. Open it and ask the user to sign in / solve captcha in the
+  visible window. `/browser-login <url>` does the same.
+- Loop: action=open -> action=snapshot (gives [ref]) -> click ref=N / type ref=N value="..." ->
+  action=read or action=screenshot.
+- [ref] handles die on any DOM change. Re-snapshot before every click.
+- Use browser over web_fetch when the page needs JS, a login, or multi-step interaction. Use
+  web_search/web_fetch for plain read-only lookups.
+- Every action is appended to ~/.pi/browser-profile/pi-browser.log.
+- Env: PI_BROWSER_PORT=9333, PI_BROWSER_PROFILE, PI_BROWSER_BIN, PI_BROWSER_HEADLESS=1.
