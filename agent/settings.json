@@ -1,0 +1,15 @@
+{
+  "lastChangelogVersion": "1.6.0",
+  "packages": [
+    "npm:@ozancakir/pi-pop"
+  ],
+  "hideThinkingBlock": false,
+  "defaultProvider": "deepseek",
+  "defaultModel": "deepseek-flash",
+  "showHardwareCursor": true,
+  "fullscreenScrollbar": "always",
+  "fullscreenWheelScrollLines": 3,
+  "extensions": [
+    "+extensions\\deepseek-web.ts"
+  ]
+}
