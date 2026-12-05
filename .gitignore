@@ -11,10 +11,6 @@ agent/tmp/
 *.log
 agent/npm/
 browser-profile/
-browser-shots/
-browser/*
-!browser/README.md
-!browser/core.mjs
 .DS_Store
 Thumbs.db
 desktop.ini

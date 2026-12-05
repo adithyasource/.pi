@@ -1,6 +1,6 @@
 ---
 name: fold-sync
-description: Reconcile the Fold Money MCP server (bank and card transactions) against the GnuCash sqlite book and add only the missing entries in the book's own style. Use when asked to "update gnucash", "sync fold", reconcile Fold with GnuCash, or compare bank transactions against the ledger.
+description: Reconcile the Fold Money MCP server (bank and card transactions) against the GnuCash sqlite book and add only the missing entries in the book's own style. Use when asked to "update gnucash", "bring my gnucash up to date", "sync fold", reconcile Fold with GnuCash, or compare bank transactions against the ledger.
 ---
 
 # Fold → GnuCash reconciliation
@@ -10,55 +10,70 @@ Everything for this automation lives in **this skill directory** (the directory 
 
 | file | role |
 |---|---|
-| `SKILL.md` | these instructions |
+| `SKILL.md` | these instructions **and** the config block below |
 | `foldsync.py` | stdlib-only helper: `bootstrap`, `info`, `show`, `dump`, `diff`, `apply` |
-| `fold-sync.config.json` | **personal** mapping, gitignored: book path + Fold accounts + account roles |
-| `fold-sync.config.example.json` | committed template for the same file |
 
-The data does **not** live here. The GnuCash book is a separate, book-only repository:
+## Config
 
-> **Book: `D:/cash/main.gnucash`** (GnuCash 5.x sqlite). That repo holds the book, its
-> `main.gnucash.<ts>.log` files, its `main.gnucash.bak-*` backups, and nothing else. Never add
-> code, configs, or extra files to it — the book is the only tracked artefact there.
+The mapping is the fenced block at the end of this file — book path, Fold accounts, account roles,
+label overrides. It is the only config; read and edit it in place. `foldsync.py` parses that block
+straight out of `SKILL.md` (no side file, nothing gitignored).
+
+The block is committed as a **neutral template**: placeholders like `Assets/Banks/<bank>`, no real
+account names. Values are resolved from the book and from Fold at run time (see
+[Config block](#config-block)) and written into this file as a local, uncommitted edit.
+
+There are **two bank accounts** to keep in sync (`checking`, `savings`) — one at each of the two
+banks Fold reports, and both present in the book. Don't assume which; discover them by matching bank
+names between `mcp__fold__list_bank_accounts` and `foldsync.py info --tree`.
+
+The data does **not** live here. The book sits in its own book-only git repo, by default:
+
+| OS | book path |
+|---|---|
+| Windows | `D:/cash/main.gnucash` |
+| macOS | `~/Documents/cash/main.gnucash` |
+
+`book` in the config block is the authority — if it disagrees with the table above, the config wins.
+
+> That repo holds the book (GnuCash 5.x sqlite) and, beside it, its `main.gnucash.<ts>.log` files and
+> `main.gnucash.bak-*` backups — nothing else. Never add code, configs, or extra files to it; the book
+> is the only tracked artefact there.
 
 Run the helper from this skill directory (or give absolute paths):
 
 ```bash
 cd <this skill directory>
 uv run --no-project python foldsync.py info
-# from anywhere else, pass the script path; it finds its config beside itself:
+# from anywhere else, pass the script path; it reads the config block from SKILL.md beside it:
 uv run --no-project python <this skill directory>/foldsync.py info
 ```
-**Always invoke Python through `uv run --no-project python …`** — this applies to every command in
-this skill *and* to any ad-hoc Python you write yourself (sqlite pokes, quick JSON summaries, one-off
-checks). Never call bare `python`, `python3` or a venv/py launcher directly: on this machine only `uv`
-resolves to a known interpreter. `uv` runs the script with any Python 3.9+; it imports only the
-standard library, so there is nothing to install. `--config`/`-c` may appear before or after the
-subcommand.
+**Every Python command here (and any ad-hoc Python you write) runs as `uv run --no-project python …`**
+— never bare `python`/`python3`. Standard library only, nothing to install. `--config`/`-c` may appear
+before or after the subcommand.
 
 On Windows, prefix ad-hoc Python that prints rupee signs (`₹`) with `PYTHONIOENCODING=utf-8` or the
-cp1252 console encoding will raise `UnicodeEncodeError` mid-output.
+cp1252 console encoding raises `UnicodeEncodeError`.
 
 ## What the run needs
 
 1. The **`fold` MCP server** connected (`mcp__fold__list_bank_accounts`,
    `mcp__fold__list_transactions`). If it says "needs sign-in": `pi mcp login fold`.
-2. The book at the path in `fold-sync.config.json`, and **GnuCash closed** (it locks the sqlite
+2. The book at the path in the config block, and **GnuCash closed** (it locks the sqlite
    file; `apply` refuses to write otherwise).
-3. This skill directory with a filled-in `fold-sync.config.json`.
-4. `uv` on PATH.
+3. `uv` on PATH.
 
 No API keys, no database server, no GnuCash binary needed.
 
 ## First run in a fresh session
 
-1. **Read the config** — `fold-sync.config.json` beside this file. Check `info` resolves
-   everything:
+1. **Read the config block** at the end of this file. Check `info` resolves everything:
    ```bash
    uv run --no-project python foldsync.py info
    ```
    Every role must print a GUID and the last line must say `unbalanced transactions: 0`.
-2. **No config?** Build one with the user:
+2. **Wrong or empty mapping?** Rewrite the block with the user. `bootstrap` prints a starter block
+   with roles guessed from the book:
    ```bash
    uv run --no-project python foldsync.py bootstrap          # guesses roles from the book
    uv run --no-project python foldsync.py info --tree        # prints every account path
@@ -67,8 +82,8 @@ No API keys, no database server, no GnuCash binary needed.
    reports for each (`fold_bank_name`), which accounts are the credit-card liabilities, and
    which income/expense accounts hold UPI-lite top-ups, miscellaneous spends, interest,
    cashback, misc receipts, reimbursements and freelance income. Optional `labels` override
-   descriptions. Keep the result as `fold-sync.config.json` beside `SKILL.md`; it is gitignored
-   by the `.gitignore` in this directory.
+   descriptions. Replace the block in this file with the result — keep the `json fold-sync-config`
+   fence marker, it is what `foldsync.py` looks for.
 3. Confirm the MCP server is connected and GnuCash is not running.
 
 ## Workflow
@@ -173,7 +188,7 @@ anything into the book repository.
 ## Style rules for descriptions
 
 Descriptions are either a short plain-language label (recurring items) or the raw bank
-narration (one-off payments). Recurring labels live in the config's `labels`; generic defaults:
+narration (one-off payments). Recurring labels live in the config block's `labels`; generic defaults:
 
 | Fold signal | rule → description | counter role |
 |---|---|---|
@@ -190,7 +205,7 @@ narration (one-off payments). Recurring labels live in the config's `labels`; ge
 
 Learn from the book before assuming: `show --account <role> --limit 20` prints recent entries
 with their splits, including how splits, refunds and odd transfers were handled. Prefer reusing
-an existing description string over inventing one; extend `labels` in the config instead of
+an existing description string over inventing one; extend `labels` in the config block instead of
 hardcoding new strings in the script.
 
 Out of scope unless asked: card-side spending entries, invoices/receivables, mutual fund and
@@ -199,7 +214,44 @@ stock trades, and pre-existing sub-paise conversion differences.
 ## Recovery
 
 - Every `apply` leaves `main.gnucash.bak-<timestamp>` next to the book.
-- The book repo tracks `main.gnucash`, so `git -C D:/cash diff --stat` shows the change and
-  `git -C D:/cash checkout -- main.gnucash` restores the last commit.
+- The book repo tracks the book, so `git -C <book's directory> diff --stat` shows the change and
+  `git -C <book's directory> checkout -- main.gnucash` restores the last commit — `<book's directory>`
+  being `D:/cash` on Windows, `~/Documents/cash` on macOS.
 - If GnuCash was open while writing, close it and re-check `info` for unbalanced transactions
   before doing anything else.
+
+## Config block
+
+Parsed by `foldsync.py` from this file. Keep the fence marker line exactly as it is: `json fold-sync-config`.
+
+Committed **neutral** — placeholders only. To run:
+
+1. Resolve the two banks: `mcp__fold__list_bank_accounts` gives each bank's `bank_name` + `masked_number`;
+   `foldsync.py info --tree` (plus `bootstrap`'s guesses) gives the book's account paths.
+2. Match them per bank, keep one as `checking` and one as `savings`, and point the remaining roles at
+   the book accounts Fold's categories map onto — reuse the names the book already uses, don't invent
+   accounts.
+3. Write the resolved block back into this file and **leave it uncommitted**: the block that gets
+   committed is the placeholder version, the filled one is local working state.
+
+```json fold-sync-config
+{
+  "book": "D:/cash/main.gnucash",
+  "accounts": {
+    "checking": { "gnucash": "Assets/Banks/<bank>", "fold_bank_name": "<bank_name from Fold>" },
+    "savings":  { "gnucash": "Assets/Banks/<bank>", "fold_bank_name": "<bank_name from Fold>" }
+  },
+  "roles": {
+    "cc_card_a": "Liabilities/Credit Cards/<card>",
+    "cc_card_b": "Liabilities/Credit Cards/<card>",
+    "expense_upi_lite": "Expenses/<category>/Spend through UPI Lite",
+    "expense_misc": "Expenses/<category>/Misc Payments",
+    "income_interest": "Income/<category>/Interest Income",
+    "income_cashback": "Income/<category>/Cashback",
+    "income_misc": "Income/<category>/Misc Received",
+    "income_reimbursement": "Income/<category>/Expense Reimbursements",
+    "income_freelance": "Income/<category>/Freelance Revenue"
+  },
+  "labels": {}
+}
+```

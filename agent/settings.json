@@ -1,7 +1,8 @@
 {
   "lastChangelogVersion": "1.6.0",
   "packages": [
-    "npm:@ozancakir/pi-pop"
+    "npm:@ozancakir/pi-pop",
+    "npm:pi-browser-harness"
   ],
   "hideThinkingBlock": false,
   "defaultProvider": "deepseek",
@@ -11,5 +12,8 @@
   "fullscreenWheelScrollLines": 3,
   "extensions": [
     "+extensions\\deepseek-web.ts"
-  ]
+  ],
+  "extensionChangelogVersions": {
+    "{\"source\":\"npm:pi-browser-harness\",\"scope\":\"user\"}": "0.19.2"
+  }
 }

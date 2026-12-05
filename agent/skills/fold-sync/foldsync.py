@@ -5,8 +5,11 @@ Stdlib only, no third-party packages. Run it with:
 
     uv run --no-project python scripts/foldsync.py <command> [options]
 
+The mapping (book path, bank accounts, roles, labels) lives in a fenced ```json fold-sync-config
+block inside SKILL.md beside this script. One file, nothing gitignored.
+
 Commands
-    bootstrap                     print a starter config, with roles pre-filled from the book
+    bootstrap                     print a starter config block, with roles pre-filled from the book
     info [--tree]                 show the resolved config and the accounts it points at
     show  --account ROLE          last N entries of one account, with their splits
     dump  --account ROLE [--since YYYY-MM-DD] [--out FILE]
@@ -30,7 +33,8 @@ import sys
 import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CONFIG_NAMES = ("fold-sync.config.json", ".fold-sync.config.json")
+SKILL = os.path.join(HERE, "SKILL.md")
+CONFIG_FENCE = "```json fold-sync-config"
 BOOK_DEFAULT = "main.gnucash"
 
 TZ_OFFSET = 5 * 3600 + 30 * 60      # local timezone offset in seconds (IST default)
@@ -50,17 +54,33 @@ DEFAULT_LABELS = {
 
 
 # --------------------------------------------------------------------- config
+def read_config_text(path):
+    """A config is plain JSON, or a ```json fold-sync-config fence inside SKILL.md."""
+    text = open(path, encoding="utf-8").read()
+    if not path.lower().endswith((".md", ".markdown")):
+        return text
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if line.strip().startswith(CONFIG_FENCE):
+            body = []
+            for nxt in lines[i + 1:]:
+                if nxt.strip() == "```":
+                    return "\n".join(body)
+                body.append(nxt)
+            break
+    sys.exit(f"{path}: no ```json fold-sync-config block found")
+
+
 def find_config(explicit=None):
-    for cand in [explicit] + [os.path.join(d, n) for d in (os.getcwd(), HERE, os.path.dirname(HERE), os.path.dirname(os.path.dirname(HERE))) for n in CONFIG_NAMES]:
+    for cand in (explicit, SKILL):
         if cand and os.path.exists(cand):
             return os.path.abspath(cand)
-    sys.exit("no config found: create fold-sync.config.json (run `bootstrap` for a starter file) "
-             "or pass --config")
+    sys.exit("no config found: put a ```json fold-sync-config block in SKILL.md, or pass --config")
 
 
 def load_config(explicit=None):
     path = find_config(explicit)
-    cfg = json.load(open(path, encoding="utf-8"))
+    cfg = json.loads(read_config_text(path))
     cfg.setdefault("labels", {})
     cfg["labels"] = {**DEFAULT_LABELS, **cfg["labels"]}
     cfg["_path"] = path
@@ -252,7 +272,10 @@ def cmd_bootstrap(a):
         print("# detected bank accounts:", bank_paths)
     else:
         print("# no book found here; pass --book", file=sys.stderr)
+    print("# paste this block into SKILL.md (replacing the existing one)")
+    print("```json fold-sync-config")
     print(json.dumps(cfg_hint, indent=2))
+    print("```")
 
 
 def cmd_info(a):
@@ -401,7 +424,7 @@ def config_from_argv():
 
 def main():
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument("--config", "-c", help="path to fold-sync.config.json")
+    common.add_argument("--config", "-c", help="config file (default: the fold-sync-config block in SKILL.md)")
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
                                 parents=[common])
     sub = p.add_subparsers(dest="cmd", required=True)
