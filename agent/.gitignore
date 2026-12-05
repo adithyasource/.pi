@@ -4,3 +4,6 @@ bin/
 bin/*
 install/
 install/*
+browser-harness/
+browser-harness/*
+browser-harness.json
