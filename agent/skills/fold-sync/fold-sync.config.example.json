@@ -1,0 +1,32 @@
+{
+  "_comment": "Copy to fold-sync.config.json (gitignored) and fill in. Run `foldsync.py bootstrap` to pre-fill what it can detect, and `foldsync.py info --tree` to list every account path in the book.",
+  "book": "main.gnucash",
+
+  "accounts": {
+    "checking": { "gnucash": "Assets/Banks/Checking", "fold_bank_name": "Example Bank" },
+    "savings": { "gnucash": "Assets/Banks/Savings", "fold_bank_name": "Example Savings Bank" }
+  },
+
+  "roles": {
+    "cc_card_a": "Liabilities/Credit Cards/Card A",
+    "cc_card_b": "Liabilities/Credit Cards/Card B",
+    "expense_upi_lite": "Expenses/Random Expenses/Spend through UPI Lite",
+    "expense_misc": "Expenses/Random Expenses/Misc Payments (backfill)",
+    "income_interest": "Income/Random Receipts/Interest Income",
+    "income_cashback": "Income/Random Receipts/Cashback",
+    "income_misc": "Income/Random Receipts/Misc Received (backfill)",
+    "income_reimbursement": "Income/Random Receipts/Expense Reimbursements",
+    "income_freelance": "Income/Freelance Revenue"
+  },
+
+  "labels": {
+    "upi_lite": "UPI Lite Spend",
+    "cashback": "cashback",
+    "cashback_refund": "refund",
+    "interest": "interest",
+    "cc_bill": "Credit Card Bill Payment",
+    "transfer": "to {role}",
+    "reimbursement": "reimbursements from {who}",
+    "payout": "Payout to bank - {who}"
+  }
+}

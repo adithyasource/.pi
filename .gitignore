@@ -1,4 +1,5 @@
 agent/auth.json
+agent/mcp-auth.json
 .env
 .env.*
 agent/install/
@@ -19,3 +20,4 @@ Thumbs.db
 desktop.ini
 *.swp
 *~
+tmp/

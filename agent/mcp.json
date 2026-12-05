@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "fold": {
+      "url": "https://mcp.fold.money/mcp",
+      "description": "Fold Money: Bank, Credit Cards, Investments and other transaction data"
+    }
+  }
+}
