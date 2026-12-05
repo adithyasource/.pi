@@ -10,18 +10,30 @@ Everything for this automation lives in **this skill directory** (the directory 
 
 | file | role |
 |---|---|
-| `SKILL.md` | these instructions **and** the config block below |
+| `SKILL.md` | these instructions **and** the committed config template below |
 | `foldsync.py` | stdlib-only helper: `bootstrap`, `info`, `show`, `dump`, `diff`, `apply` |
 
 ## Config
 
-The mapping is the fenced block at the end of this file — book path, Fold accounts, account roles,
-label overrides. It is the only config; read and edit it in place. `foldsync.py` parses that block
-straight out of `SKILL.md` (no side file, nothing gitignored).
+> **Never edit `SKILL.md` — not the config block, not anything else.** The user has said this
+explicitly (it was touched once, unasked, and reverted). This file is committed as-is; the block it
+carries is a **neutral template** with placeholders like `Assets/Banks/<bank>`, and it stays that
+way. Do not "resolve" the template in place, do not write labels or account names into it, do not
+add files to this directory either.
 
-The block is committed as a **neutral template**: placeholders like `Assets/Banks/<bank>`, no real
-account names. Values are resolved from the book and from Fold at run time (see
-[Config block](#config-block)) and written into this file as a local, uncommitted edit.
+The mapping — book path, Fold accounts, account roles, label overrides — is resolved at **run time**
+into a throwaway JSON file **outside the book repo and outside this skill directory** (temp dir is
+fine), then passed to every call:
+
+```bash
+uv run --no-project python <this skill dir>/foldsync.py info --config <resolved>.json
+uv run --no-project python <this skill dir>/foldsync.py diff --config <resolved>.json --account checking --fold <export>.json
+```
+
+`--config`/`-c` takes either a plain JSON file with the same object the block holds, or another
+`.md` carrying a `json fold-sync-config` fence; it may appear before or after the subcommand. Use an
+absolute `book` path in it (a relative one resolves against the config file's own directory).
+The `bootstrap` output is a starting point for that temp file — do not paste it back into `SKILL.md`.
 
 There are **two bank accounts** to keep in sync (`checking`, `savings`) — one at each of the two
 banks Fold reports, and both present in the book. Don't assume which; discover them by matching bank
@@ -34,19 +46,20 @@ The data does **not** live here. The book sits in its own book-only git repo, by
 | Windows | `D:/cash/main.gnucash` |
 | macOS | `~/Documents/cash/main.gnucash` |
 
-`book` in the config block is the authority — if it disagrees with the table above, the config wins.
+`book` is the authority — if the config in use disagrees with the table above, the config wins. Never
+write anything into the book repo, not even a config file.
 
 > That repo holds the book (GnuCash 5.x sqlite) and, beside it, its `main.gnucash.<ts>.log` files and
 > `main.gnucash.bak-*` backups — nothing else. Never add code, configs, or extra files to it; the book
 > is the only tracked artefact there.
 
-Run the helper from this skill directory (or give absolute paths):
+Run the helper from this skill directory (or give absolute paths), always with `--config`:
 
 ```bash
 cd <this skill directory>
-uv run --no-project python foldsync.py info
-# from anywhere else, pass the script path; it reads the config block from SKILL.md beside it:
-uv run --no-project python <this skill directory>/foldsync.py info
+uv run --no-project python foldsync.py info --config <resolved>.json
+# from anywhere else, pass the script path too:
+uv run --no-project python <this skill directory>/foldsync.py info --config <resolved>.json
 ```
 **Every Python command here (and any ad-hoc Python you write) runs as `uv run --no-project python …`**
 — never bare `python`/`python3`. Standard library only, nothing to install. `--config`/`-c` may appear
@@ -67,13 +80,14 @@ No API keys, no database server, no GnuCash binary needed.
 
 ## First run in a fresh session
 
-1. **Read the config block** at the end of this file. Check `info` resolves everything:
+1. **The committed block is a template — it will not resolve.** Check:
    ```bash
    uv run --no-project python foldsync.py info
    ```
-   Every role must print a GUID and the last line must say `unbalanced transactions: 0`.
-2. **Wrong or empty mapping?** Rewrite the block with the user. `bootstrap` prints a starter block
-   with roles guessed from the book:
+   Placeholders print `MISSING`. That is expected; do **not** fix it by editing `SKILL.md`. Resolve it
+   into a temp JSON file (step 2) and always pass `--config`.
+2. **Resolve the mapping into a temp JSON file.** `bootstrap` prints a starter object with roles
+   guessed from the book:
    ```bash
    uv run --no-project python foldsync.py bootstrap          # guesses roles from the book
    uv run --no-project python foldsync.py info --tree        # prints every account path
@@ -82,8 +96,9 @@ No API keys, no database server, no GnuCash binary needed.
    reports for each (`fold_bank_name`), which accounts are the credit-card liabilities, and
    which income/expense accounts hold UPI-lite top-ups, miscellaneous spends, interest,
    cashback, misc receipts, reimbursements and freelance income. Optional `labels` override
-   descriptions. Replace the block in this file with the result — keep the `json fold-sync-config`
-   fence marker, it is what `foldsync.py` looks for.
+   descriptions. Write the result to a temp file (absolute `book` path) and re-check `info --config
+   <file>`: every role must print a GUID and the last line must say `unbalanced transactions: 0`.
+   An already-resolved temp file from earlier in the session can simply be reused.
 3. Confirm the MCP server is connected and GnuCash is not running.
 
 ## Workflow
@@ -222,17 +237,20 @@ stock trades, and pre-existing sub-paise conversion differences.
 
 ## Config block
 
-Parsed by `foldsync.py` from this file. Keep the fence marker line exactly as it is: `json fold-sync-config`.
+Read by `foldsync.py` from this file only when no `--config` is given, which is **never** what a sync
+should rely on — the block here is the committed template. `foldsync.py` also accepts any `.md` file
+carrying a `json fold-sync-config` fence, or a plain `.json` file.
 
-Committed **neutral** — placeholders only. To run:
+Committed **neutral** — placeholders only, and it stays that way. To run:
 
 1. Resolve the two banks: `mcp__fold__list_bank_accounts` gives each bank's `bank_name` + `masked_number`;
    `foldsync.py info --tree` (plus `bootstrap`'s guesses) gives the book's account paths.
 2. Match them per bank, keep one as `checking` and one as `savings`, and point the remaining roles at
    the book accounts Fold's categories map onto — reuse the names the book already uses, don't invent
    accounts.
-3. Write the resolved block back into this file and **leave it uncommitted**: the block that gets
-   committed is the placeholder version, the filled one is local working state.
+3. Put that object in a temp JSON file **outside the book repo and outside this skill directory** and
+   pass it with `--config` on every call. Never write the resolved mapping back into `SKILL.md` and
+   never add a side file to this directory — the user asked for this file to be left alone.
 
 ```json fold-sync-config
 {
